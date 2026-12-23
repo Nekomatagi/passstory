@@ -1,0 +1,55 @@
+name: Build PassStory.exe
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+
+      - name: Build one exe
+        working-directory: src-tauri
+        run: cargo build --release --locked --features custom-protocol
+
+      - name: Put the exe alone in an empty folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item src-tauri/target/release/passstory.exe out/PassStory.exe
+          (Get-FileHash out/PassStory.exe -Algorithm SHA256).Hash | Tee-Object out/SHA256.txt
+
+      - name: Test every button in the page
+        run: |
+          pip install playwright
+          python -m playwright install chromium
+          python test/ui_test.py
+
+      - name: Test the real exe
+        run: python test/exe_test.py out/PassStory.exe exe-screenshot.png
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: PassStory
+          path: |
+            out/PassStory.exe
+            out/SHA256.txt
+            exe-screenshot.png
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env: { GH_TOKEN: "${{ github.token }}" }
+        shell: pwsh
+        run: gh release create $env:GITHUB_REF_NAME out/PassStory.exe out/SHA256.txt --title "PassStory $env:GITHUB_REF_NAME" --notes "One file. Download PassStory.exe and double-click it."

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src ipc: http://ipc.localhost">
+<title>PassStory</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ground: #1a1c1e;
+    --raised: #232628;
+    --line: #2f3335;
+    --ice: #98c8cb;
+    --ice-ink: #14201f;
+    --text: #f2f4f4;
+    --soft: #a3adae;
+    --ok: #7fd1a0;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--ground); }
+  body {
+    margin: 0;
+    font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", "Open Sans", system-ui, sans-serif;
+    color: var(--text);
+    background: var(--ground);
+  }
+  main { max-width: 560px; margin: 0 auto; padding: 14px 22px 28px; }
+
+  .bar { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+  .status { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 13px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .tagline { margin: 8px 0 0; color: var(--soft); font-size: 13px; }
+  h1 { margin: 0; font-size: 25px; line-height: 1.25; font-weight: 600; letter-spacing: -.01em; }
+  h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  section { padding: 18px 0; border-top: 1px solid var(--line); }
+  section:first-of-type { margin-top: 16px; }
+  p { margin: 0; }
+  .note { color: var(--soft); font-size: 13px; }
+
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+  button:active { transform: scale(.985); }
+  .main {
+    display: block; width: 100%; min-height: 48px; border-radius: 24px;
+    background: var(--ice); color: var(--ice-ink); font-size: 15px; font-weight: 600;
+  }
+  .main:hover { background: #a9d4d6; }
+  .pill {
+    min-height: 32px; padding: 0 14px; border-radius: 16px;
+    border: 1px solid var(--line); font-size: 13px; font-weight: 600; white-space: nowrap;
+  }
+  .pill:hover { border-color: var(--ice); }
+  .pill[aria-pressed="true"] { border-color: var(--ice); color: var(--ice); }
+  .link { color: var(--ice); text-decoration: underline; text-underline-offset: 3px; min-height: 28px; font-size: 13px; white-space: nowrap; }
+  .pair { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+  .pair .pill { min-height: 48px; border-radius: 24px; padding: 0 20px; }
+
+  .busy { animation: blink .36s ease-in-out infinite alternate; }
+  @keyframes blink { from { opacity: 1; } to { opacity: .35; } }
+
+  .stories { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .story {
+    display: block; width: 100%; text-align: left;
+    background: var(--raised); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 16px 13px;
+  }
+  .scene { display: flex; align-items: center; justify-content: space-between; height: 30px; font-family: "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+  .crowd { font-size: 19px; letter-spacing: 2px; white-space: nowrap; }
+  .thing { font-size: 25px; }
+  .words { display: block; margin-top: 5px; font-size: 18px; line-height: 1.35; font-weight: 600; }
+  .story.covered .words span { color: transparent; background: var(--line); border-radius: 5px; }
+  .story:not([disabled]):hover { border-color: var(--ice); }
+  .story[disabled] { cursor: default; color: inherit; }
+  .story[disabled]:active { transform: none; }
+
+  .after { margin-top: 12px; }
+  ol.steps { margin: 0; padding: 0 0 0 20px; display: grid; gap: 8px; }
+  ol.steps li::marker { color: var(--ice); font-weight: 600; }
+  .keys { margin: 14px 0 0; padding: 4px 16px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; list-style: none; }
+  .keys li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+  .keys li + li { border-top: 1px solid var(--line); }
+
+  #say { min-height: 21px; margin-top: 10px; text-align: center; font-size: 13px; color: var(--soft); }
+  #say.good { color: var(--ok); }
+  #say.bad { color: var(--warn); }
+  @media (max-width: 420px) { main { padding-inline: 16px; } .words { font-size: 16px; } .crowd { font-size: 16px; letter-spacing: 0; } }
+  @media (prefers-reduced-motion: reduce) { .busy { animation: none; opacity: .55; } button:active { transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <span class="status"><span class="dot"></span>Works offline. Nothing is saved.</span>
+    <button class="pill" id="size" type="button" aria-pressed="false">Use 18 words</button>
+  </div>
+  <p class="tagline">Silly to read. Hard to guess.</p>
+  <h1>PassStory</h1>
+
+  <section aria-labelledby="h-stories">
+    <div class="head">
+      <h2 id="h-stories">Your stories</h2>
+      <button class="link" id="test" type="button" aria-pressed="false">Test my memory</button>
+    </div>
+    <ul class="stories" id="stories"></ul>
+    <p class="note after" id="hint"></p>
+  </section>
+
+  <section aria-label="Actions">
+    <div class="pair">
+      <button class="main" id="copy" type="button">Copy all words</button>
+      <button class="pill" id="new" type="button">New stories</button>
+    </div>
+    <p id="say" role="status" aria-live="polite"></p>
+  </section>
+
+  <section aria-labelledby="h-use">
+    <div class="head"><h2 id="h-use">Protect an SSH key</h2></div>
+    <ol class="steps">
+      <li>Copy all words and save them in your password manager.</li>
+      <li>Copy a command below, paste it in PowerShell and press Enter.</li>
+      <li>Copy all words again. Right-click in PowerShell to paste them, then press Enter. Do it twice.</li>
+    </ol>
+    <ul class="keys">
+      <li><span>oracle-watch</span><button class="link" type="button" data-key="oracle-watch">Copy command</button></li>
+      <li><span>oracle-2026-12-01.key</span><button class="link" type="button" data-key="oracle-2026-12-01.key">Copy command</button></li>
+    </ul>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const words = s => s.split(" ");
+
+// Every word has 6 letters or fewer. List sizes are powers of two, so byte % size is fair.
+const NUM = words("two three four five six seven eight nine");
+const MOOD = words("happy sad brave shy lazy angry sleepy quiet loud tiny giant funny clever silly calm proud hungry wild polite rich poor young old fast slow cute kind rude busy lucky sick strong");
+const ANIMAL = words("cats🐈 dogs🐕 pigs🐖 cows🐄 ducks🦆 frogs🐸 bears🐻 lions🦁 tigers🐅 birds🐦 fish🐟 ants🐜 bees🐝 goats🐐 sheep🐑 horses🐎 mice🐁 foxes🦊 wolves🐺 owls🦉 crabs🦀 snakes🐍 whales🐋 sharks🦈 deer🦌 rats🐀 apes🦍 pandas🐼 camels🐫 zebras🦓 hens🐔 koalas🐨");
+const ACT = words("eat kick push pull wash paint cook throw catch carry hide find lose buy sell steal count draw build break fix open close hug love hate chase drop clean bring burn shake");
+const LOOK = words("red blue green yellow pink black white purple orange brown gray gold silver big small long short round square flat heavy light hot cold wet dry soft hard new dirty sweet shiny");
+const THING = words("apples🍎 boats⛵ books📚 boxes📦 cars🚗 cups☕ doors🚪 drums🥁 eggs🥚 hats🎩 keys🔑 lamps💡 maps🗺️ phones📱 plates🍽️ shoes👟 socks🧦 spoons🥄 stars⭐ robots🤖 trains🚂 trucks🚚 clocks⏰ bags👜 balls⚽ beds🛏️ bikes🚲 cakes🎂 pizzas🍕 rings💍 gems💎 bells🔔");
+const LISTS = [NUM, MOOD, ANIMAL, ACT, LOOK, THING];
+
+const split = w => { const m = w.match(/^([a-z]+)(.*)$/u); return { word: m[1], pic: m[2] }; };
+const pick = list => split(list[crypto.getRandomValues(new Uint8Array(1))[0] % list.length]);
+
+let count = 4, stories = [], testing = false, sayTimer;
+
+function make() { stories = Array.from({ length: count }, () => LISTS.map(pick)); }
+const phrase = () => stories.map(s => s.map(p => p.word).join(" ")).join(" ");
+
+function draw() {
+  $("stories").replaceChildren(...stories.map((s, i) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "story"; b.disabled = !testing;
+    const scene = document.createElement("span"); scene.className = "scene"; scene.setAttribute("aria-hidden", "true");
+    const crowd = document.createElement("span"); crowd.className = "crowd";
+    crowd.textContent = s[2].pic.repeat(NUM.indexOf(s[0].word) + 2);
+    const thing = document.createElement("span"); thing.className = "thing"; thing.textContent = s[5].pic;
+    scene.append(crowd, thing);
+    const line = document.createElement("span"); line.className = "words";
+    s.forEach((p, n) => { const w = document.createElement("span"); w.textContent = p.word; line.append(n ? " " : "", w); });
+    b.append(scene, line);
+    const cover = on => {
+      b.classList.toggle("covered", on);
+      line.setAttribute("aria-hidden", on);
+      if (testing) b.setAttribute("aria-label", on ? `Story ${i + 1} is covered. Show it` : `Story ${i + 1}: ${s.map(p => p.word).join(" ")}. Cover it`);
+    };
+    if (testing) { cover(true); b.addEventListener("click", () => cover(!b.classList.contains("covered"))); }
+    li.append(b);
+    return li;
+  }));
+  $("hint").textContent = testing
+    ? "Look at the picture and say the story. Press it to check."
+    : `${count * 6} words, in this order. Close the app and they are gone.`;
+  $("test").textContent = testing ? "Show the words" : "Test my memory";
+  $("test").setAttribute("aria-pressed", testing);
+  $("size").textContent = count === 4 ? "Use 18 words" : "Use 24 words";
+}
+
+function say(text, kind = "") {
+  clearTimeout(sayTimer);
+  $("say").textContent = text; $("say").className = kind;
+  if (kind) sayTimer = setTimeout(() => { $("say").textContent = ""; }, 6000);
+}
+
+// Every button blinks from the moment it is pressed until its work is confirmed.
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function press(btn, work) {
+  if (btn.classList.contains("busy")) return;
+  btn.classList.add("busy");
+  try { await Promise.all([work(), wait(380)]); }
+  finally { btn.classList.remove("busy"); }
+}
+
+async function toClipboard(text, secret) {
+  const native = window.__TAURI__?.core?.invoke;
+  if (native) return native("copy_text", { text, secret });
+  await navigator.clipboard.writeText(text);
+}
+function copyButton(btn, text, secret, done) {
+  btn.addEventListener("click", () => {
+    const label = btn.dataset.label ??= btn.textContent;
+    press(btn, async () => {
+      try { await toClipboard(text(), secret); }
+      catch { say("Copy did not work. Press the button again.", "bad"); return; }
+      say(done, "good");
+      btn.textContent = "Copied ✓";
+      setTimeout(() => { btn.textContent = label; }, 1800);
+    });
+  });
+}
+
+copyButton($("copy"), phrase, true, window.__TAURI__
+  ? "Copied. Save them now: the clipboard clears in 60 seconds."
+  : "Copied. Save them in your password manager now.");
+document.querySelectorAll("[data-key]").forEach(b =>
+  copyButton(b, () => `ssh-keygen -p -f "$HOME\\.ssh\\${b.dataset.key}"`, false, `Command for ${b.dataset.key} copied.`));
+
+$("new").addEventListener("click", () => press($("new"), async () => {
+  await wait(300); testing = false; make(); draw(); say("New stories ready.", "good");
+}));
+$("size").addEventListener("click", () => press($("size"), async () => {
+  await wait(300); count = count === 4 ? 3 : 4; testing = false; make(); draw(); say(`New stories ready, ${count * 6} words.`, "good");
+}));
+$("test").addEventListener("click", () => press($("test"), async () => { testing = !testing; draw(); }));
+
+make(); draw();
+</script>
+</body>
+</html>
