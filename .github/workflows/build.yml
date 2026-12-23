@@ -37,7 +37,9 @@ jobs:
           python test/ui_test.py
 
       - name: Test the real exe
-        run: python test/exe_test.py out/PassStory.exe exe-screenshot.png
+        run: |
+          pip install pywinauto pillow
+          python test/exe_test.py out/PassStory.exe exe-screenshot.png
 
       - uses: actions/upload-artifact@v7
         if: always()
