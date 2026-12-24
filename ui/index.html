@@ -79,9 +79,10 @@
   .after { margin-top: 12px; }
   ol.steps { margin: 0; padding: 0 0 0 20px; display: grid; gap: 8px; }
   ol.steps li::marker { color: var(--ice); font-weight: 600; }
-  .keys { margin: 14px 0 0; padding: 4px 16px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; list-style: none; }
-  .keys li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
-  .keys li + li { border-top: 1px solid var(--line); }
+  .key { display: flex; align-items: center; gap: 14px; margin: 14px 0 0; padding: 0 16px; min-height: 48px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; }
+  .key:focus-within { border-color: var(--ice); }
+  .key label { color: var(--soft); font-size: 13px; white-space: nowrap; }
+  .key input { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; outline: 0; }
 
   #say { min-height: 21px; margin-top: 10px; text-align: center; font-size: 13px; color: var(--soft); }
   #say.good { color: var(--ok); }
@@ -120,13 +121,14 @@
     <div class="head"><h2 id="h-use">Protect an SSH key</h2></div>
     <ol class="steps">
       <li>Copy all words and save them in your password manager.</li>
-      <li>Copy a command below, paste it in PowerShell and press Enter.</li>
+      <li>Type the file name of your key. Copy the command, paste it in PowerShell and press Enter.</li>
       <li>Copy all words again. Right-click in PowerShell to paste them, then press Enter. Do it twice.</li>
     </ol>
-    <ul class="keys">
-      <li><span>oracle-watch</span><button class="link" type="button" data-key="oracle-watch">Copy command</button></li>
-      <li><span>oracle-2026-12-01.key</span><button class="link" type="button" data-key="oracle-2026-12-01.key">Copy command</button></li>
-    </ul>
+    <div class="key">
+      <label for="key">Key name</label>
+      <input id="key" type="text" value="id_ed25519" maxlength="80" spellcheck="false" autocomplete="off" autocapitalize="off">
+      <button class="link" id="cmd" type="button">Copy command</button>
+    </div>
   </section>
 </main>
 
@@ -202,10 +204,12 @@ async function toClipboard(text, secret) {
   if (native) return native("copy_text", { text, secret });
   await navigator.clipboard.writeText(text);
 }
-function copyButton(btn, text, secret, done) {
+function copyButton(btn, text, secret, done, problem = () => "") {
   btn.addEventListener("click", () => {
     const label = btn.dataset.label ??= btn.textContent;
     press(btn, async () => {
+      const wrong = problem();
+      if (wrong) { say(wrong, "bad"); return; }
       try { await toClipboard(text(), secret); }
       catch { say("Copy did not work. Press the button again.", "bad"); return; }
       say(done, "good");
@@ -218,8 +222,15 @@ function copyButton(btn, text, secret, done) {
 copyButton($("copy"), phrase, true, window.__TAURI__
   ? "Copied. Save them now: the clipboard clears in 60 seconds."
   : "Copied. Save them in your password manager now.");
-document.querySelectorAll("[data-key]").forEach(b =>
-  copyButton(b, () => `ssh-keygen -p -f "$HOME\\.ssh\\${b.dataset.key}"`, false, `Command for ${b.dataset.key} copied.`));
+
+// The name goes inside a PowerShell command, so only plain file-name characters are allowed.
+const keyName = () => $("key").value.trim();
+const keyProblem = n =>
+  !n ? "Type the name of your key first." :
+  /\.pub$/i.test(n) ? "That is the public key. Use the same name without .pub." :
+  !/^[A-Za-z0-9_][A-Za-z0-9_. -]*$/.test(n) ? "Use only letters, numbers, dots, dashes, spaces and underscores." : "";
+copyButton($("cmd"), () => `ssh-keygen -p -f "$HOME\\.ssh\\${keyName()}"`, false, "Command copied.", () => keyProblem(keyName()));
+$("key").addEventListener("keydown", e => { if (e.key === "Enter") $("cmd").click(); });
 
 $("new").addEventListener("click", () => press($("new"), async () => {
   await wait(300); testing = false; make(); draw(); say("New stories ready.", "good");

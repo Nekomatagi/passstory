@@ -1,9 +1,9 @@
 [package]
 name = "passstory"
-version = "0.1.0"
+version = "0.1.1"
 description = "A 24-word passphrase as four silly stories"
 edition = "2021"
-license-file = "../LICENSE"
+license = "MIT"
 publish = false
 
 [build-dependencies]

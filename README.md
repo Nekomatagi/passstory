@@ -12,7 +12,23 @@ Needs Windows 10 or 11 with Microsoft Edge WebView2, which is normally already t
 
 ## Get the exe
 
-Open **Releases** and download `PassStory.exe`. To make a new release, change the version in `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then push a tag such as `v0.1.1`.
+Open **Releases** and download `PassStory.exe`. The app is not signed yet, so Windows shows "unknown publisher". To check your download, run this in PowerShell and compare the result with `SHA256.txt` in the same release:
+
+```powershell
+Get-FileHash .\PassStory.exe
+```
+
+## Use it for an SSH key
+
+The app gives you the right command. It adds a passphrase to a key you already have:
+
+```powershell
+ssh-keygen -p -f "$HOME\.ssh\id_ed25519"
+```
+
+## Make a new release
+
+Change the version in `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`, then push a tag such as `v0.1.2`. GitHub builds the exe, tests it on Windows and publishes it.
 
 ## Files
 
@@ -23,4 +39,4 @@ Open **Releases** and download `PassStory.exe`. To make a new release, change th
 | `test/ui_test.py` | Button checklist |
 | `test/exe_test.py` | Test of the real exe on Windows |
 
-© 2026 Nekomatagi. All rights reserved.
+MIT licence, © 2026 Nekomatagi. The parts made by others are listed in `THIRD-PARTY-NOTICES.txt`.

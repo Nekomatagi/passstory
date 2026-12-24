@@ -50,7 +50,7 @@ try:
     second = clip()
     check("New stories: different words", is_phrase(second) and second != first)
     press("Copy command")
-    check("Copy command: exact command", clip() == 'ssh-keygen -p -f "$HOME\\.ssh\\oracle-watch"')
+    check("Copy command: exact command", clip() == 'ssh-keygen -p -f "$HOME\\.ssh\\id_ed25519"')
 
     time.sleep(2)
     press("Copy all words")

@@ -36,9 +36,15 @@ with sync_playwright() as p:
     if SHOTS: pg.screenshot(path=SHOTS / "test.png", full_page=True)
     pg.click(".story >> nth=0"); check("Story: press again covers it", pg.locator(".covered").count() == 4)
     check("Show the words: blinks", blinks("#test")); check("Show the words: nothing covered", pg.locator(".covered").count() == 0)
-    for k in ("oracle-watch", "oracle-2026-12-01.key"):
-        check(f"Copy command {k}: blinks", blinks(f'[data-key="{k}"]'))
-        check(f"Copy command {k}: exact command", clip() == f'ssh-keygen -p -f "$HOME\\.ssh\\{k}"')
+    check("Copy command: blinks", blinks("#cmd"))
+    check("Copy command: starts with the usual key name", clip() == 'ssh-keygen -p -f "$HOME\\.ssh\\id_ed25519"')
+    pg.fill("#key", "  my-server.key "); blinks("#cmd")
+    check("Copy command: uses the typed name", clip() == 'ssh-keygen -p -f "$HOME\\.ssh\\my-server.key"')
+    for bad in ("", "id_ed25519.pub", 'x"; calc', "$(calc)", "a`b", "..\\x", "-p", "a/b"):
+        pg.evaluate("navigator.clipboard.writeText('old')"); pg.fill("#key", bad); blinks("#cmd")
+        check(f"Copy command: refuses {bad!r}", clip() == "old" and pg.locator("#say.bad").count() == 1)
+    pg.evaluate("navigator.clipboard.writeText('old')"); pg.fill("#key", "work"); pg.press("#key", "Enter"); pg.wait_for_timeout(600)
+    check("Key name: Enter copies the command", clip().endswith('\\work"'))
     pg.evaluate("() => { navigator.clipboard.writeText = () => Promise.reject(1) }"); pg.wait_for_timeout(1900); pg.click("#copy"); pg.wait_for_timeout(500)
     check("Copy failure: tells you", "did not work" in pg.inner_text("#say") and "✓" not in pg.inner_text("#copy"))
     n = pg.evaluate("""()=>{const o=[];for(const l of LISTS){const w=l.map(x=>split(x).word);o.push([w.length,new Set(w).size,Math.max(...w.map(x=>x.length)),l.slice().every(x=>split(x).word.length>1)])}return o}""")
